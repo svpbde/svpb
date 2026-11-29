@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 import django_tables2
 from django.contrib.auth.models import User

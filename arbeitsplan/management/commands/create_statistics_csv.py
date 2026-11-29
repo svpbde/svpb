@@ -2,10 +2,10 @@
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db.models import Count, Sum
 from django.utils import translation
-from django.db.models import Sum, Count
 
-import arbeitsplan.models as models
+from arbeitsplan import models
 
 
 class Command(BaseCommand):
@@ -36,9 +36,7 @@ class Command(BaseCommand):
                 .annotate(melder=Count("melder", distinct=True))
             )
 
-            for task in annotated_tasks:
-                csvfile.write(
-                    "{},{},{},{},{},{},{}\n".format(
+            csvfile.writelines("{},{},{},{},{},{},{}\n".format(
                         task["aufgabe"],
                         task["aufgabe__aufgabe"].encode("utf8"),
                         task["aufgabe__gruppe__gruppe"].encode("utf8"),
@@ -46,7 +44,6 @@ class Command(BaseCommand):
                         int(task["geleistet"]),
                         task["melder"],
                         float(task["geleistet"]) / task["melder"],
-                    )
-                )
+                    ) for task in annotated_tasks)
 
         translation.deactivate()

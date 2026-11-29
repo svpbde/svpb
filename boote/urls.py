@@ -1,9 +1,8 @@
 from django.urls import re_path
 from django.views.generic import TemplateView
 
-from svpb.activeTest import active_and_login_required
-
 import boote.views
+from svpb.active_test import active_and_login_required
 
 # place app url patterns here
 

@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand
 from django.template.loader import render_to_string
 from post_office import mail
 
-import arbeitsplan.models as models
+from arbeitsplan import models
 
 
 class Command(BaseCommand):

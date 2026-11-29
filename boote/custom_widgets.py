@@ -1,7 +1,7 @@
-from django.utils.html import escape, conditional_escape
+from django.forms.widgets import CheckboxInput, ClearableFileInput
 from django.utils.encoding import force_str
+from django.utils.html import conditional_escape, escape
 from django.utils.safestring import mark_safe
-from django.forms.widgets import ClearableFileInput, CheckboxInput
 
 
 class AdvancedFileInput(ClearableFileInput):
@@ -12,7 +12,7 @@ class AdvancedFileInput(ClearableFileInput):
         self.url_length = kwargs.pop('url_length', 30)
         self.preview = kwargs.pop('preview', True)
         self.image_width = kwargs.pop('image_width', 200)
-        super(AdvancedFileInput, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def render(self, name, value, attrs=None, renderer=None):
 
@@ -30,13 +30,20 @@ class AdvancedFileInput(ClearableFileInput):
 
             template = self.template_with_initial
             if self.preview:
-                substitutions['initial'] = ('<a href="/{0}">{1}</a><br>\
-                <a href="{0}" target="_blank"><img src="/{0}" width="{2}"></a><br>'.format
-                    (escape(value.url), '...'+escape(force_str(value))[-self.url_length:],
-                     self.image_width))
+                substitutions['initial'] = (
+                    '<a href="/{url}">{label}</a><br>\
+                    <a href="{url}" target="_blank">'
+                    '<img src="/{url}" width="{width}"></a><br>'
+                ).format(
+                    url=escape(value.url),
+                    label='...'+escape(force_str(value))[-self.url_length:],
+                    width=self.image_width,
+                )
             else:
-                substitutions['initial'] = ('<a href="/{0}">{1}</a>'.format
-                    (escape(value.url), '...'+escape(force_str(value))[-self.url_length:]))
+                substitutions['initial'] = '<a href="/{url}">{label}</a>'.format(
+                    url=escape(value.url),
+                    label='...'+escape(force_str(value))[-self.url_length:],
+                )
             if not self.is_required:
                 checkbox_name = self.clear_checkbox_name(name)
                 checkbox_id = self.clear_checkbox_id(checkbox_name)

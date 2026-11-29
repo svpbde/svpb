@@ -1,0 +1,4 @@
+# exclude Django generated 'migrations' subdirectories
+exclude = ["**/migrations/**"]
+# also respect exclusion paths passed via command line
+force-exclude = true

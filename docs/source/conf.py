@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # SVPB documentation build configuration file, created by
 # sphinx-quickstart on Thu Jul  3 06:03:37 2014.
@@ -23,6 +22,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings.local")
 
 # Setup Django
 import django
+
 django.setup()
 
 # -- General configuration -----------------------------------------------------
@@ -190,7 +190,7 @@ latex_elements = {
 
 # Additional stuff for the LaTeX preamble.
 # this is to get usual cross-referencing 
-    'preamble': '\\renewcommand{\hyperref}[2][]{\\ref{#1} }',
+    'preamble': '\\renewcommand{\\hyperref}[2][]{\\ref{#1} }',
 }
 
 # Grouping the document tree into LaTeX files. List of tuples

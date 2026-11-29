@@ -4,12 +4,11 @@ This allows to build documents for different target audiences by marking the
 documentation with scopes. When the documentation is build, the scope is given
 as tag (command line switch -t).
 """
-from functools import reduce
 import os
 import re
+from functools import reduce
 
 from sphinx import addnodes
-
 
 docs_to_remove = []
 

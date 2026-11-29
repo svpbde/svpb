@@ -1,15 +1,17 @@
+from typing import ClassVar
+
 from crispy_forms.bootstrap import FormActions, InlineCheckboxes, InlineField
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit, Layout, Field, HTML
+from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django_select2.forms import Select2Widget, Select2MultipleWidget
+from django_select2.forms import Select2MultipleWidget, Select2Widget
 
 from . import models
 
 
-class CrispyFormMixin(object):
+class CrispyFormMixin:
     """Define basic crispy fields
     """
 
@@ -22,7 +24,7 @@ class CrispyFormMixin(object):
         - `**kwargs`:
         """
 
-        super(CrispyFormMixin, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_id = self.__class__.__name__
         self.helper.form_method = "post"
@@ -36,12 +38,9 @@ class CrispyFormMixin(object):
 class CreateLeistungForm(CrispyFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
-        try:
-            user = kwargs.pop('user')
-        except:
-            user = None
+        user = kwargs.pop("user", None)
             
-        super(CreateLeistungForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         if user:
             # filter out the Aufgaben for which the user has a Zuteilung: 
@@ -74,7 +73,7 @@ class CreateLeistungForm(CrispyFormMixin, forms.ModelForm):
 class AufgabengruppeForm(CrispyFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
-        super(AufgabengruppeForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper.form_tag = False
 
     class Meta:
@@ -112,7 +111,7 @@ class AufgabeForm(forms.ModelForm):
             "datum",
             "bemerkung",
         )
-        widgets = {
+        widgets: ClassVar[dict[str, forms.Widget]] = {
             # Force data-width to 100% to keep select2 from calculating a
             # fixed width (which would break responsiveness), see
             # https://select2.org/appearance#container-width
@@ -121,7 +120,7 @@ class AufgabeForm(forms.ModelForm):
 
     def __init__(self, request, *args, **kwargs):
         self.request = request
-        super(AufgabeForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.form_show_errors = True
@@ -140,14 +139,14 @@ class AufgabeForm(forms.ModelForm):
 
     def clean(self):
 
-        cleaned_data = super(AufgabeForm, self).clean()
+        cleaned_data = super().clean()
 
         stundenplan = {}
         for k, v in self.request.POST.items():
             if 'uhrzeit' == k[:7] and v != '0':
                 try:
                     v = int(v)
-                except:
+                except ValueError:
                     v = 0
                 if v < 0:
                     raise ValidationError("Keine negativen Personen im Stundenplan",
@@ -177,7 +176,7 @@ class EmailAddendumForm (forms.Form):
                                  )
 
     def __init__(self, *args, **kwargs):
-        super(EmailAddendumForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_tag = False
 
@@ -228,7 +227,7 @@ class CrispyFilterMixin(CrispyFormMixin):
         """
         Set the form help fields to the specific filtering case
         """
-        super(CrispyFilterMixin, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.helper.form_method = "get"
         self.helper.form_action = ""
@@ -404,7 +403,7 @@ class MitgliedAusgelastetForm(CrispyFilterMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         "Let's make sure that AM is the default field value"
 
-        super(MitgliedAusgelastetForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         # this works, but does not apply the filter setting :-(
         # besides, it makes zero sense to use this as a default, since

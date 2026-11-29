@@ -1,17 +1,17 @@
-from datetime import datetime, timedelta
 import io
 import locale
+from datetime import datetime, timedelta
+from typing import ClassVar
 
-from crispy_forms.bootstrap import TabHolder, Tab
+from crispy_forms.bootstrap import Tab, TabHolder
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit, Layout
+from crispy_forms.layout import Layout, Submit
 from django import forms
 from django.utils.safestring import mark_safe
 from PIL import Image
 
 from .custom_widgets import AdvancedFileInput
 from .models import Boat
-
 
 locale.setlocale(locale.LC_TIME, "de_DE.UTF-8")
 
@@ -147,7 +147,7 @@ class NewReservationForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
-        super(NewReservationForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_id = "id-reservation-form"
         self.helper.form_class = "blueForms"
@@ -169,7 +169,7 @@ class NewReservationForm(forms.Form):
         self.helper.add_input(Submit("submit", "Verbindlich reservieren"))
 
     def clean(self):
-        cleaned_data = super(NewReservationForm, self).clean()
+        cleaned_data = super().clean()
 
         # check date and time
         try:
@@ -180,7 +180,7 @@ class NewReservationForm(forms.Form):
             res_start = ""
 
         try:
-            start = datetime.strptime(res_date + " " + res_start, "%Y-%m-%d %H:%M")
+            datetime.strptime(res_date + " " + res_start, "%Y-%m-%d %H:%M")
         except ValueError:
             raise forms.ValidationError("Bitte Datum und Uhrzeit auswählen.")
 
@@ -198,15 +198,6 @@ class NewReservationForm(forms.Form):
 
 
 class NewClubReservationForm(forms.Form):
-    CBOATS = []
-
-    try:
-        club_boats = Boat.objects.filter(club_boat=True)
-        for cb in club_boats:
-            CBOATS.append([cb.pk, cb.name + " (" + cb.type.name + ")"])
-    except Exception:
-        pass
-
     res_type = forms.ChoiceField(
         label="Reservierungs-Typ",
         required=True,
@@ -217,7 +208,7 @@ class NewClubReservationForm(forms.Form):
         label="Vereinsboot",
         required=True,
         widget=forms.CheckboxSelectMultiple,
-        choices=CBOATS,
+        choices=(),
     )
     res_month = forms.ChoiceField(
         label="Monat", required=True, widget=forms.Select(), choices=MONTHS
@@ -247,10 +238,15 @@ class NewClubReservationForm(forms.Form):
         self.helper.form_method = "POST"
 
         self.helper.add_input(Submit("submit", "Termin speichern"))
-        super(NewClubReservationForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
+        # Load the current boat choices when instantiating the form, not at import time.
+        self.fields["res_boat"].choices = [
+            (boat.pk, f"{boat.name} ({boat.type.name})")
+            for boat in Boat.objects.filter(club_boat=True)
+        ]
 
     def clean(self):
-        cleaned_data = super(NewClubReservationForm, self).clean()
+        cleaned_data = super().clean()
 
         # check date and time
         now = datetime.now()
@@ -287,12 +283,12 @@ class BootIssueForm(forms.Form):
         self.helper.form_method = "POST"
 
         self.helper.add_input(Submit("submit", "Speichern"))
-        super(BootIssueForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class BootEditForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
-        super(BootEditForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.helper = FormHelper()
         self.helper.form_id = "id-boot-edit"
@@ -334,7 +330,7 @@ class BootEditForm(forms.ModelForm):
         self.fields["instructions"].label = "Hinweise zur Bootsbenutzung (Format: pdf)"
 
     def clean(self):
-        super(BootEditForm, self).clean()
+        super().clean()
 
         # scale image
         image_field = self.cleaned_data.get("photo")
@@ -353,7 +349,7 @@ class BootEditForm(forms.ModelForm):
     class Meta:
         model = Boat
         exclude = ("owner",)
-        widgets = {
+        widgets: ClassVar[dict[str, forms.Widget]] = {
             "remarks": forms.Textarea(attrs={"rows": 4, "cols": 15}),
             "booking_remarks": forms.Textarea(attrs={"rows": 4, "cols": 15}),
             "briefing": forms.Textarea(attrs={"rows": 4, "cols": 15}),

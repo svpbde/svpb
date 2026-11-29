@@ -8,12 +8,12 @@ from django.urls import reverse
 from post_office import mail
 
 from .forms import (
-    NewReservationForm,
-    NewClubReservationForm,
-    BootIssueForm,
     BootEditForm,
+    BootIssueForm,
+    NewClubReservationForm,
+    NewReservationForm,
 )
-from .models import Boat, Booking, BoatIssue
+from .models import Boat, BoatIssue, Booking
 
 
 def booking_today(request):
@@ -36,7 +36,7 @@ def booking_overview(request):
 
     dates = []
     d = datetime.now()
-    for i in range(0, 7):
+    for i in range(7):
         dates.append([d.strftime("%A"), d.strftime("%d. %b")])
         d = d + timedelta(days=1)
 
@@ -165,13 +165,12 @@ def booking_my_bookings(request):
 
 
 def boot_liste(request):
-    boots_verein = []
-    for boat in Boat.objects.filter(club_boat=True, active=True).order_by("-type"):
-        boots_verein.append(boat)
-
-    boots_andere = []
-    for boat in Boat.objects.filter(club_boat=False, active=True).order_by("-type"):
-        boots_andere.append(boat)
+    boots_verein = list(
+        Boat.objects.filter(club_boat=True, active=True).order_by("-type")
+    )
+    boots_andere = list(
+        Boat.objects.filter(club_boat=False, active=True).order_by("-type")
+    )
 
     context = {"boots_verein": boots_verein, "boots_andere": boots_andere}
 
@@ -201,7 +200,7 @@ def booking_boot(request, boot_pk):
     bookings = boot.get_detailed_bookings(num_days)
     overview = []
     d = datetime.now()
-    for i in range(0, num_days):
+    for i in range(num_days):
         overview.append([d.strftime("%A"), d.strftime("%d. %b"), bookings[i]])
         d = d + timedelta(days=1)
 

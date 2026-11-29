@@ -1,19 +1,17 @@
 from django.conf import settings
-from django.urls import include, re_path, path
 from django.conf.urls.static import static
-from django.views.generic import RedirectView, TemplateView
-from django.contrib.auth import views as auth_views
-
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
+from django.urls import include, path, re_path
+from django.views.generic import RedirectView, TemplateView
 
 import arbeitsplan.views
-from mitglieder.forms import SVPBPasswordChangeForm
 import mitglieder.views
 import svpb.views
+from mitglieder.forms import SVPBPasswordChangeForm
 from svpb.forms import SVPBAuthenticationForm
 
-from .activeTest import active_and_login_required
-
+from .active_test import active_and_login_required
 
 admin.autodiscover()
 

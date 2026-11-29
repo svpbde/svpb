@@ -2,13 +2,13 @@
 Login and logout stays in SVPB
 """
 
-import codecs
 import os
 import secrets
 import shutil
 import string
 import subprocess
 from datetime import date
+from typing import ClassVar
 
 from django.conf import settings
 from django.contrib import messages
@@ -83,16 +83,15 @@ def preparePassword(accountList=None):
     # Generate the PDF. Assume the template is in templates and process this via latex.
     templateText = EmailTemplate.objects.get(name="newUserLaTeX")
     rendered = Template(templateText.content).render(dicts=r)
-    f = codecs.open("letters.tex", "w", "utf-8")
-    f.write(rendered)
-    f.close()
+    with open("letters.tex", "w", encoding="utf-8") as file:
+        file.write(rendered)
     # TODO: use better file names, protect against race conditions
     subprocess.call(["xelatex", "-interaction=batchmode", "letters.tex"])
     # Move this file into a directory where only Vorstand has access!
     # remove an older letter first; ignore errors here
     try:
         os.remove(os.path.join(settings.SENDFILE_ROOT, "letters.pdf"))
-    except:
+    except FileNotFoundError:
         pass
     shutil.move("letters.pdf", settings.SENDFILE_ROOT)
     return r
@@ -116,7 +115,7 @@ class AccountAdd(SuccessMessageMixin, isVorstandMixin, CreateView):
         Returns:
             dict: Context data for rendering the template.
         """
-        context = super(AccountAdd, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context["title"] = self.title
         return context
 
@@ -183,7 +182,7 @@ class AccountAdd(SuccessMessageMixin, isVorstandMixin, CreateView):
                     "letters.pdf",
                 ),
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print("Fehler beim Passwort: ", e) #TODO: Log exception
             messages.error(
                 self.request,
@@ -218,7 +217,7 @@ class AccountEdit(SuccessMessageMixin, FormView):
             dict: A dictionary of context data to render the view, including the
                   "title" and "post_text".
         """
-        context = super(AccountEdit, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context["title"] = "Meine Profildaten editieren"
         context["post_text"] = self.post_text
 
@@ -259,7 +258,7 @@ class AccountEdit(SuccessMessageMixin, FormView):
         Returns:
             dict: A dictionary of initial values to be pre-filled in the form.
         """
-        initial = super(AccountEdit, self).get_initial()
+        initial = super().get_initial()
         initial.update(self.fetch_initial_data(self.get_user()))
         return initial
 
@@ -332,7 +331,7 @@ class AccountEdit(SuccessMessageMixin, FormView):
             )
         else:
             messages.success(self.request, "Keine Änderungen vorgenommen.")
-        return super(AccountEdit, self).form_valid(form)
+        return super().form_valid(form)
 
 
 class AccountOtherEdit(isVorstandMixin, AccountEdit):
@@ -346,7 +345,7 @@ class AccountOtherEdit(isVorstandMixin, AccountEdit):
         Returns:
             dict: Context data including a custom title for the view.
         """
-        context = super(AccountOtherEdit, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context["title"] = "Bearbeite das SVPB-Konto eines Mitgliedes"
         return context
 
@@ -363,7 +362,7 @@ class AccountOtherEdit(isVorstandMixin, AccountEdit):
         Returns:
             dict: A dictionary of initial values for the form fields.
         """
-        initial = super(AccountOtherEdit, self).fetch_initial_data(user)
+        initial = super().fetch_initial_data(user)
         initial["vorname"] = user.first_name
         initial["nachname"] = user.last_name
         initial["arbeitslast"] = user.mitglied.arbeitslast
@@ -379,7 +378,7 @@ class AccountOtherEdit(isVorstandMixin, AccountEdit):
             form (Form): The validated form containing updated data.
             user (User): The user object to update.
         """
-        super(AccountOtherEdit, self).save_changes(form, user)
+        super().save_changes(form, user)
         user.first_name = form.cleaned_data["vorname"]
         user.last_name = form.cleaned_data["nachname"]
         user.is_active = form.cleaned_data["aktiv"]
@@ -433,7 +432,7 @@ class AccountList(SuccessMessageMixin, isVorstandMixin, FilteredListView):
     tabletitle = "Alle Mitglieder"
     tableClass = MitgliederTable
 
-    filterconfig = [
+    filterconfig: ClassVar[list[tuple[str, str]]] = [
         ("first_name", "first_name__icontains"),
         ("last_name", "last_name__icontains"),
         ("mitgliedsnummer", "mitglied__mitgliedsnummer__icontains"),
@@ -488,7 +487,7 @@ class ImpersonateListe(isVorstandMixin, FilteredListView):
     model = User
 
     filterform_class = forms.NameFilterForm
-    filterconfig = [
+    filterconfig: ClassVar[list[tuple[str, str]]] = [
         ("first_name", "first_name__icontains"),
         ("last_name", "last_name__icontains"),
     ]
@@ -529,7 +528,7 @@ class FilteredMemberList(isVorstandMixin, FilteredListView):
     template_name = "mitglieder_tff.html"
 
     filterform_class = MemberFilterForm
-    filterconfig = [
+    filterconfig: ClassVar[list[tuple[str, str]]] = [
         ("first_name", "first_name__icontains"),
         ("last_name", "last_name__icontains"),
         ("member_number", "mitglied__mitgliedsnummer__icontains"),

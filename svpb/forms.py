@@ -1,9 +1,9 @@
 from crispy_bootstrap5.bootstrap5 import FloatingField
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit, Layout, Div, HTML
+from crispy_forms.layout import HTML, Div, Layout, Submit
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.forms import AuthenticationForm
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 
@@ -49,7 +49,7 @@ class SVPBAuthenticationForm(AuthenticationForm):
             )
 
     def __init__(self, *args, **kwargs):
-        super(SVPBAuthenticationForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields["username"].label = "Mitgliedsnummer (fünfstellig)"
         self.helper = FormHelper()
         self.helper.form_id = self.__class__.__name__

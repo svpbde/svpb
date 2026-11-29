@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 """
 Collect all the tables and column types relevant for django_tables2 here.
@@ -9,6 +8,7 @@ import unicodedata
 import django_tables2
 from django.conf import settings
 from django.contrib.auth.models import User
+
 # from django.core.urlresolvers import reverse
 from django.urls import reverse
 from django.utils.html import escape, format_html
@@ -16,7 +16,6 @@ from django.utils.safestring import mark_safe
 from django_tables2.utils import A  # alias for Accessor
 
 from . import models
-
 
 ####################################
 # Colum Types
@@ -86,18 +85,17 @@ class KontaktColumn(django_tables2.columns.Column):
             kwargs['order_by'] = (kwargs['accessor']+'.last_name',
                                   kwargs['accessor']+'.first_name',
                                   )
-        super(KontaktColumn, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def render(self, value):
-        return mark_safe('{1} {2}{0}'.format(
-            (' <a href="mailto:{0}">'
-             '<i class="fa-solid fa-envelope"></i>'
-             '</span></a>'.format(value.email)
-             if value.email
-             else ""),
-            value.first_name,
-            value.last_name,
-            ))
+        email_link = (
+            f' <a href="mailto:{value.email}">'
+            '<i class="fa-solid fa-envelope"></i>'
+            '</span></a>'
+            if value.email
+            else ""
+        )
+        return mark_safe(f"{value.first_name} {value.last_name}{email_link}")
 
 
 
@@ -111,14 +109,13 @@ class DeleteIconColumn(django_tables2.columns.Column):
         if "urlBase" in kwargs:
             self.urlBase = kwargs.pop("urlBase")
 
-        super(DeleteIconColumn, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
     def render(self, value):
-        return mark_safe('<a href="{}/{}">'
+        return mark_safe(f'<a href="{self.urlBase}/{value}">'
                          '<i class="fa-solid fa-trash-can text-danger"></i>'
-                         '</a>'.format(self.urlBase,
-                                       (value)),
+                         '</a>',
                          )
 
 
@@ -173,7 +170,7 @@ class IntegerEditColumn(django_tables2.columns.Column):
                            value[0],
                            value[1],
                            )
-        except Exception as e:
+        except TypeError:
             # sometimes, we get a None as value; not sure why and when :-/ ? 
             # TODO: Log exception
             res = ""
@@ -216,7 +213,7 @@ class LinkedColumn(django_tables2.columns.Column):
         text, link = value
 
         if text:
-            return mark_safe("<a href={0}>{1}</a>".format(link, text))
+            return mark_safe(f"<a href={link}>{text}</a>")
         else:
             return "-"
 
@@ -227,7 +224,7 @@ class LinkedColumn(django_tables2.columns.Column):
 
 
 
-def TableFactory (name, attrs, l, meta={}):
+def TableFactory(name, attrs, l, meta=None):
     """takes
     - a name for the new django_tables2 class
     - a dictoranry with column_name: column_types
@@ -236,12 +233,13 @@ def TableFactory (name, attrs, l, meta={}):
     return klass
     """
 
-    metadict = dict(attrs={"orderable": "True"})
+    metadict = {"attrs": {"orderable": "True"}}
 
     # Ensure default django-tables2 attrs are present
     metadict["attrs"].update(settings.DJANGO_TABLES2_TABLE_ATTRS)
 
-    metadict.update(meta)
+    if meta is not None:
+        metadict.update(meta)
     attrs['Meta'] = type('Meta',
                          (),
                          metadict,
@@ -354,7 +352,7 @@ def StundenplanEditFactory(l, aufgabe):
         try: 
             benoetigt = aufgabe.stundenplan_set.filter(uhrzeit__exact=i)[0].anzahl
             # benoetigt = aufgabe.benoetigte_Anzahl(i)
-        except Exception as e:
+        except IndexError as e:
             print("eX: ", e)  # TODO: Log exception
             benoetigt = 0
 
@@ -363,11 +361,10 @@ def StundenplanEditFactory(l, aufgabe):
 
         newattrs['u'+str(i)] = ValuedCheckBoxColumn(accessor='u'+str(i),
                                                     # verbose_name=str(i)+'-'+str(i+1),
-                                                    verbose_name=mark_safe('{} - {}'
+                                                    verbose_name=mark_safe(f'{i} - {i+1}'
                                                     '<span style="font-weight:normal">'
-                                                    '<br> ({} / {})'
-                                                    '</span>'.format(
-                                                        i, i+1, benoetigt, zugewiesen),
+                                                    f'<br> ({benoetigt} / {zugewiesen})'
+                                                    '</span>',
                                                     ))
 
     return NameTableFactory("StundenplanEdit",
@@ -418,7 +415,7 @@ class AufgabenTable (django_tables2.Table):
             meldung = record.meldung_set.get(melder=user)
             meldung_exists = (meldung.bemerkung !=  models.Meldung.MODELDEFAULTS['bemerkung'] or
                               meldung.prefMitglied != models.Meldung.MODELDEFAULTS['prefMitglied'])
-        except:
+        except models.Meldung.DoesNotExist:
             meldung_exists = False
 
         return mark_safe('<a href="{}"> <i class="fa-regular fa-hand-point-up fa-fw"></i></a> {}'.format(
@@ -666,23 +663,18 @@ class MeldungTable(RadioButtonTable):
 
     def render_aufgabe(self, value, record):
         aufgabe = record['aufgabeObjekt']
-        tooltext = mark_safe('Verantwortlicher: {0} {1}{2}'.format(
-            aufgabe.verantwortlich.first_name,
-            aufgabe.verantwortlich.last_name,
-            ', Bemerkung: {0}'.format(
-                aufgabe.bemerkung) if aufgabe.bemerkung else '',
-            ))
+        remark = (
+            f", Bemerkung: {aufgabe.bemerkung}" if aufgabe.bemerkung else ""
+        )
+        tooltext = mark_safe(
+            f"Verantwortlicher: {aufgabe.verantwortlich.first_name} "
+            f"{aufgabe.verantwortlich.last_name}{remark}"
+        )
         tmp = mark_safe(
-            '<div class="tooltip-demo">'
-            '<a href="{0}"'
-            'data-bs-toggle="tooltip"'
-            'title="{2}"'
-            '>{1}</a></div>'.format(
-                '#',
-                value,
-                tooltext,
-                )
-            )
+            f'<div class="tooltip-demo">'
+            f'<a href="#" data-bs-toggle="tooltip" title="{tooltext}">'
+            f"{value}</a></div>"
+        )
 
         return tmp
 
@@ -815,8 +807,20 @@ def ZuteilungsTableFactory (tuple):
                                    a.aufgabe).encode('ASCII', 'ignore').decode()
               )
         # tag = a.aufgabe
+        stundenplan_link = (
+            '<br><a href="{}">Stundenplan</a>'.format(
+                reverse('arbeitsplan-stundenplaeneEdit', args=(a.id,))
+            )
+            if a.has_Stundenplan()
+            else ''
+        )
+        status_text = (
+            "<br><b>UNVOLLSTÄNDIG</b>"
+            if not a.stundenplan_complete()
+            else "<br>ok"
+        )
         attrs[tag] = ValuedCheckBoxColumn(
-            verbose_name=mark_safe(('<a href="{}">{}</a>, {}h'
+            verbose_name=mark_safe('<a href="{}">{}</a>, {}h'
                                     '<span style="font-weight:normal">'
                                     '<br>({})'
                                     '<br>Benötigt: {}'
@@ -830,20 +834,8 @@ def ZuteilungsTableFactory (tuple):
                                             a.gruppe,
                                             a.anzahl,
                                             a.zuteilung_set.count(),
-                                            # the following expression is the same as appears in
-                                            # the ZuteilungUebersichtView
-                                            # TODO: perhaps move that to class aufgabe, to produce an edit link
-                                            # to its stundenplan if it exists? 
-                                            ('<br>' + mark_safe('<a href="{0}">Stundenplan</a>'
-                                                                .format(reverse ('arbeitsplan-stundenplaeneEdit',
-                                                                                 args=(a.id,)),
-                                                                                 ))
-                                             if a.has_Stundenplan()
-                                             else ''
-                                            )  + ("<br><b>UNVOLLSTÄNDIG</b>"
-                                                  if not a.stundenplan_complete()
-                                                  else "<br>ok" )
-                                    ))),
+                                            stundenplan_link + status_text
+                                    )),
             orderable=False)
     # TODO: in verbose_name hier noch Anzahl benötigt, anzahl zugeteilt eintragen
 

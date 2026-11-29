@@ -1,11 +1,9 @@
 from django.urls import re_path
-from django.contrib.auth.decorators import login_required
 from django.views.generic import TemplateView
 
 import mitglieder.forms
-from svpb.activeTest import active_and_login_required
-
 import mitglieder.views
+from svpb.active_test import active_and_login_required
 
 urlpatterns = [
     re_path(r'^$',

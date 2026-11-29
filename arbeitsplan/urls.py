@@ -1,9 +1,8 @@
 from django.urls import re_path
 
-import arbeitsplan.views
 import arbeitsplan.models
-from svpb.activeTest import active_and_login_required
-
+import arbeitsplan.views
+from svpb.active_test import active_and_login_required
 
 urlpatterns = [
     re_path(

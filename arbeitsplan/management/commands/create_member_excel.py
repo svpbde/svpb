@@ -2,10 +2,10 @@
 
 import os
 
+import xlsxwriter
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone, translation
-from django.conf import settings
-import xlsxwriter
 from xlsxcursor import XlsxCursor
 
 import arbeitsplan.models as ap_models
@@ -62,10 +62,10 @@ class Command(BaseCommand):
         for r in qs:
             for fieldname, fieldkey in mod.excelFields:
                 a = get_attribute(r, fieldkey)
-                if hasattr(a, "__call__"):
+                if callable(a):
                     a = a()
                 cursor(a)
-            cursor("=MAX(0,J{}-R{})".format(row, row))
+            cursor(f"=MAX(0,J{row}-R{row})")
             cursor.cr()
             row += 1
 

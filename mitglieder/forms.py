@@ -1,5 +1,7 @@
 """Forms related to handling Mitglieder data
 """
+from typing import ClassVar
+
 from crispy_bootstrap5.bootstrap5 import FloatingField
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Column, Div, Layout, Row, Submit
@@ -43,7 +45,7 @@ class MitgliederAddForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """Initializes the form and applies a custom layout using crispy-forms."""
 
-        super(MitgliederAddForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout(
             Row(
@@ -101,14 +103,14 @@ class MitgliederAddForm(forms.ModelForm):
         """
         try:
             mnrnum = int(self.cleaned_data["mitgliedsnummer"])
-        except:
+        except (TypeError, ValueError):
             raise ValidationError(
                 "Die Mitgliedsnummer muss eine Zahl sein (führende Nullen sind ok).",
                 code="invalid",
             )
 
         # turn it back, search for such a user:
-        mnr = "%05d" % mnrnum
+        mnr = f"{mnrnum:05d}"
         try:
             u = User.objects.get(username=mnr)
             raise ValidationError(
@@ -124,7 +126,7 @@ class MitgliederAddForm(forms.ModelForm):
 
     class Meta:
         model = models.Mitglied
-        fields = [
+        fields: ClassVar[list[str]] = [
             "mitgliedsnummer",
             "geburtsdatum",
             "gender",
@@ -176,7 +178,7 @@ class AccountEdit(forms.Form):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        super(AccountEdit, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper.form_id = self.__class__.__name__
         self.helper.form_method = "post"
         self.helper.layout = self.computeLayout()
@@ -213,7 +215,7 @@ class AccountOtherEdit(AccountEdit):
         Returns:
             Layout: The crispy layout instance.
         """
-        account_data = super(AccountOtherEdit, self).computeLayout()
+        account_data = super().computeLayout()
         return Layout(
             Row(
                 Column(FloatingField("vorname"), css_class="form-group col-md-6 mb-0"),
@@ -235,7 +237,6 @@ class AccountOtherEdit(AccountEdit):
 
 class PersonMitgliedsnummer(NameFilterForm, MitgliedsnummerFilterForm):
     """Filter form combining name and member number fields."""
-    pass
 
 
 class MemberFilterForm(CrispyFilterMixin, forms.Form):
@@ -260,7 +261,7 @@ class SVPBPasswordChangeForm(PasswordChangeForm):
     """Custom password change form using Django's built-in PasswordChangeForm."""
 
     def __init__(self, *args, **kwargs):
-        super(SVPBPasswordChangeForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_id = self.__class__.__name__
         self.helper.form_method = "post"

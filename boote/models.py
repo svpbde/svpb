@@ -1,6 +1,6 @@
+import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
-import uuid
 
 from django.contrib.auth.models import User
 from django.core.validators import FileExtensionValidator

@@ -1,5 +1,7 @@
 """Tests of arbeitsplan views."""
 
+from typing import ClassVar
+
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.management import call_command
@@ -10,7 +12,7 @@ from arbeitsplan.models import Aufgabe, Mitglied, StundenZuteilung, Zuteilung
 
 
 class SimpleTest(TestCase):
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -35,7 +37,7 @@ class SimpleTest(TestCase):
         return cl, response
 
     def test_login_works(self):
-        cl, response = self.login_user(self.superuser)
+        _, response = self.login_user(self.superuser)
         self.assertNotIn("login", response.request["PATH_INFO"])
 
     def test_leistung_bearbeiten(self):
@@ -86,7 +88,7 @@ class SimpleTest(TestCase):
 class AufgabenCreateTests(TestCase):
     """Tests for view AufgabenCreate."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -160,7 +162,7 @@ class AufgabenCreateTests(TestCase):
 class AufgabenUpdateTests(TestCase):
     """Tests for view AufgabenUpdate."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -399,7 +401,7 @@ class AufgabenUpdateTests(TestCase):
 class ManuelleZuteilungViewTests(TestCase):
     """Tests for ManuelleZuteilungView."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -476,7 +478,7 @@ class ManuelleZuteilungViewTests(TestCase):
 class StundenplaeneEditTests(TestCase):
     """Tests for view StundenplaeneEdit."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -571,7 +573,7 @@ class StundenplaeneEditTests(TestCase):
 class ZuteilungLoeschenViewTests(TestCase):
     """Tests for view ZuteilungLoeschenView."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",

@@ -1,10 +1,19 @@
+from typing import ClassVar
+
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
-from arbeitsplan.models import (Aufgabengruppe, Aufgabe, Meldung, Zuteilung,
-                                Leistung, Stundenplan,
-                                StundenZuteilung, Mitglied)
+from arbeitsplan.models import (
+    Aufgabe,
+    Aufgabengruppe,
+    Leistung,
+    Meldung,
+    Mitglied,
+    Stundenplan,
+    StundenZuteilung,
+    Zuteilung,
+)
 
 
 class MitgliedInline(admin.StackedInline):
@@ -41,7 +50,7 @@ class LeistungAdmin (admin.ModelAdmin):
     date_hierarchy = 'erstellt'
     list_display = ('melder', 'aufgabe', 'wann',  'status')
     list_filter = ('status', 'aufgabe__gruppe__gruppe', 'wann',)
-    radio_fields = {'status': admin.HORIZONTAL}
+    radio_fields: ClassVar[dict[str, str]] = {'status': admin.HORIZONTAL}
     search_fields = ('melder__last_name', 'melder__first_name', 'aufgabe__aufgabe')
 
 
@@ -52,7 +61,7 @@ class StundenplanAdmin(admin.ModelAdmin):
 
 
 class StundenZuteilungAdmin(admin.ModelAdmin):
-    list_display = ['zuteilung', 'uhrzeit']
+    list_display = ('zuteilung', 'uhrzeit')
     list_filter = ('zuteilung__aufgabe', 'zuteilung__ausfuehrer')
 
 

@@ -1,4 +1,6 @@
 """Tests of mitglieder administration"""
+from typing import ClassVar
+
 from django.contrib.auth.models import User
 from django.test import Client, TestCase, override_settings
 
@@ -6,7 +8,7 @@ from mitglieder import views
 
 
 class MitgliederTest(TestCase):
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -22,7 +24,7 @@ class MitgliederTest(TestCase):
     board = "Vorstand"
     member = "Mitglied"
     member_2 = "Auch-Mitglied"
-    users = [superuser, board, member, member_2]
+    users: ClassVar[list[str]] = [superuser, board, member, member_2]
 
     def login_user(self, user, password=None):
         cl = Client()
@@ -37,21 +39,21 @@ class MitgliederTest(TestCase):
 
     def test_login_works(self):
         for user in self.users:
-            cl, response = self.login_user(user)
+            _, response = self.login_user(user)
             self.assertNotIn("login", response.request["PATH_INFO"])
 
     @override_settings(JAHRESENDE=True)
     def test_login_works_year_end(self):
         # Test blocked users
         for user in [self.member, self.member_2]:
-            cl, response = self.login_user(user, self.plainpassword)
+            _, response = self.login_user(user, self.plainpassword)
             self.assertContains(
                 response,
                 "Derzeit ist eine Anmeldung nur für Vorstände möglich.",
             )
         # Test allowed users
         for user in [self.superuser, self.board]:
-            cl, response = self.login_user(user, self.plainpassword)
+            _, response = self.login_user(user, self.plainpassword)
             self.assertNotContains(
                 response,
                 "Derzeit ist eine Anmeldung nur für Vorstände möglich.",
@@ -59,7 +61,7 @@ class MitgliederTest(TestCase):
 
     def test_wrong_password_fails(self):
         for user in self.users:
-            cl, response = self.login_user(user, "xxx")
+            _, response = self.login_user(user, "xxx")
             self.assertIn("login", response.request["PATH_INFO"])
 
     def test_add_user(self):
@@ -90,7 +92,7 @@ class MitgliederTest(TestCase):
         # they probably should all take a trailing slash
 
         # Get message from context and check that expected text is there
-        message = list(response.context["messages"])[0]
+        message = next(iter(response.context["messages"]))
         self.assertEqual(message.tags, "success")
         self.assertIn("erfolgreich angelegt", message.message)
 
@@ -127,14 +129,14 @@ class MitgliederTest(TestCase):
         self.assertEqual(response.status_code, 200)
 
         # Try to login with the new password
-        cl3, response = self.login_user(peter.username, password=self.strongpassword)
+        _, response = self.login_user(peter.username, password=self.strongpassword)
         self.assertNotIn("login", response.request["PATH_INFO"])
 
     def test_profile_incomplete(self):
         cl, response = self.login_user(self.superuser)
         self.assertNotIn("login", response.request["PATH_INFO"])
 
-        message = list(response.context["messages"])[0]
+        message = next(iter(response.context["messages"]))
         self.assertEqual(message.tags, "warning")
         self.assertContains(response, "Profilangaben sind unvoll")
 
@@ -164,7 +166,7 @@ class MitgliederTest(TestCase):
         self.assertIsNotNone(su.mitglied.festnetz)
 
         # Log back in again
-        cl2, response = self.login_user(self.superuser)
+        _, response = self.login_user(self.superuser)
         # We should end up on home
         self.assertEqual("/home/", response.request["PATH_INFO"])
         # There must be no message on the home page:

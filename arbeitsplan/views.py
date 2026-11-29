@@ -1,20 +1,21 @@
 import collections
-from collections import defaultdict
 import datetime
 import os
 import types
 import unicodedata
+from collections import defaultdict
+from typing import ClassVar
 
+import django_tables2
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import PermissionDenied
-from django.urls import reverse_lazy
 from django.db import IntegrityError
 from django.db.models import Count, F, Q, Sum
-from django.http import HttpResponseRedirect
-from django.shortcuts import redirect, get_object_or_404
-from django.urls import reverse
+from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
 from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.safestring import mark_safe
@@ -27,7 +28,6 @@ from django.views.generic import (
     View,
 )
 from django_sendfile import sendfile
-import django_tables2
 from post_office import mail
 from post_office.models import EmailTemplate
 
@@ -42,7 +42,7 @@ def notifyVorstand(meldung, mailcomment):
     # sanity check: does the verantwortlicher of the aufgabe of the meldung have an email=
     try:
         em = meldung.aufgabe.verantwortlich.email
-    except:
+    except AttributeError:
         # try to inform some other way?
         return
 
@@ -58,7 +58,6 @@ def notifyVorstand(meldung, mailcomment):
     # call_command('send_queued_mail')
     # do that as a cronjob?
 
-    pass
 
 ###############
 
@@ -78,11 +77,11 @@ class FilteredListView(ListView):
     tableform = None
     # tableform should be dict with keys: name, value for the submit button
 
-    tableformHidden = []
+    tableformHidden: ClassVar[list[str]] = []
 
     filtertitle = None
     filterform_class = None
-    filterconfig = []
+    filterconfig: ClassVar[list[tuple[str, object]]] = []
     # filterconfig: a list of tuples,
     # with (fieldnmae in form, filter keyword to apply)
 
@@ -94,7 +93,7 @@ class FilteredListView(ListView):
 
     # pass additional context into template, if given.
     # must  be dictionary
-    context = {}
+    context: ClassVar[dict[str, object]] = {}
 
     # fallback, if no actual data is provided:
     model = None
@@ -103,7 +102,7 @@ class FilteredListView(ListView):
     filterform = None  # yes, this should be an instance variable, to pass around
 
     def get_context_data(self, **kwargs):
-        context = super(FilteredListView, self).get_context_data()
+        context = super().get_context_data()
         context['title'] = self.title
         context['filterform'] = self.filterform
         context['filtertitle'] = self.filtertitle
@@ -253,7 +252,7 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
     def get_initial(self):
         """fill in the schnellzuweisung field if zuteilung exists"""
 
-        initial = super(AufgabenUpdate, self).get_initial()
+        initial = super().get_initial()
 
         initial = initial.copy()
 
@@ -264,7 +263,7 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
         return initial
 
     def get_context_data(self, **kwargs):
-        context = super(AufgabenUpdate, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['title'] = self.title
         context['buttontext'] = self.buttontext
 
@@ -272,8 +271,12 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
         # a dict with default values, to be overwirtten with
         # values from data base
         # then converted back into a list to be passed into the template
-        stundenplan = dict([(u, 0) for u in range(models.Stundenplan.startZeit,
-                                                  models.Stundenplan.stopZeit+1)])
+        stundenplan = {
+            u: 0
+            for u in range(
+                models.Stundenplan.startZeit, models.Stundenplan.stopZeit + 1
+            )
+        }
         for s in models.Stundenplan.objects.filter(aufgabe=self.object):
             stundenplan[s.uhrzeit] = s.anzahl
 
@@ -284,7 +287,7 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
         return context
 
     def get_form_kwargs(self):
-        kwargs = super(AufgabenUpdate, self).get_form_kwargs()
+        kwargs = super().get_form_kwargs()
         kwargs.update({
             'request': self.request
             })
@@ -295,13 +298,13 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
             return redirect("arbeitsplan-aufgabenDelete", pk=self.object.id)
 
         # Store the aufgabe
-        super(AufgabenUpdate, self).form_valid(form)
+        super().form_valid(form)
 
         # Manipulate the stundenplan
         stundenplan = collections.defaultdict(int, form.cleaned_data["stundenplan"])
         for u in range(models.Stundenplan.startZeit, models.Stundenplan.stopZeit + 1):
             anzahl = stundenplan[u]
-            sobj, created = models.Stundenplan.objects.update_or_create(
+            models.Stundenplan.objects.update_or_create(
                 aufgabe=self.object, uhrzeit=u, defaults={"anzahl": anzahl}
             )
 
@@ -328,7 +331,7 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
                         self.request,
                         f"Die Aufgabe wurde direkt an {worker} zugeteilt."
                     )
-                except Exception:
+                except IntegrityError:
                     messages.error(
                         self.request,
                         f"Die Aufgabe konnte nicht direkt an {worker} zugeteilt werden."
@@ -346,7 +349,7 @@ class AufgabenUpdate (SuccessMessageMixin, isVorstandMixin, UpdateView):
                         self.request,
                         f"Die Zuteilung an {worker} wurde gelöscht."
                     )
-                except Exception:
+                except models.Zuteilung.DoesNotExist:
                     messages.error(
                         self.request,
                         f"Die Zuteilung an {worker} konnte nicht gelöscht werden.",
@@ -361,8 +364,8 @@ class AufgabeLoeschen(isVorstandMixin, DeleteView):
     template_name = "aufgabe_confirm_delete.html"
 
     def get_object(self, queryset=None):
-        obj = super(AufgabeLoeschen, self).get_object()
-        if not obj.verantwortlich == self.request.user:
+        obj = super().get_object()
+        if obj.verantwortlich != self.request.user:
             from django.http import Http404
             # TODO: nicer error message
             messages.error(self.request,
@@ -373,11 +376,11 @@ class AufgabeLoeschen(isVorstandMixin, DeleteView):
 
     def get(self, request, *args, **kwargs):
         try:
-            r = super(AufgabeLoeschen, self).get(request, *args, **kwargs)
+            r = super().get(request, *args, **kwargs)
             messages.success(self.request,
                              "Die Aufgabe wurde erfolgreich gelöscht.")
             return r
-        except:
+        except Http404:
             return redirect('arbeitsplan-aufgabenVorstand')
 
 
@@ -388,10 +391,11 @@ class ListAufgabenVorstandView (isVorstandMixin, FilteredListView):
     title = "Alle Aufgaben anzeigen"
     filtertitle = "Filter nach Aufgabengruppe oder Zeitintervall"
     tabletitle = "Aufgabenliste"
-    filterconfig = [('aufgabengruppe', 'gruppe__gruppe'),
-                    ('von', 'datum__gte'),
-                    ('bis', 'datum__lte'),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'gruppe__gruppe'),
+        ('von', 'datum__gte'),
+        ('bis', 'datum__lte'),
+    ]
     model = models.Aufgabe
     tableClass = tables.AufgabenTableVorstand
 
@@ -411,10 +415,11 @@ class ListAufgabenView (FilteredListView):
     tabletitle = "Aufgabenliste"
     tableClass = tables.AufgabenTable
 
-    filterconfig = [('aufgabengruppe', 'gruppe__gruppe'),
-                    ('von', 'datum__gte'),
-                    ('bis', 'datum__lte'),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'gruppe__gruppe'),
+        ('von', 'datum__gte'),
+        ('bis', 'datum__lte'),
+    ]
     model = models.Aufgabe
     intro_text = """
     Die Tabelle zeigt die anstehenden Aufgaben an.
@@ -438,7 +443,7 @@ class ListAufgabenView (FilteredListView):
         that are already satisfied.
         """
 
-        qs = super(ListAufgabenView, self).apply_filter()
+        qs = super().apply_filter()
 
         qs = qs.filter(Q(datum__gte=datetime.date.today())|Q(datum=None))
         qs = [q for q in qs if q.is_open()]
@@ -452,7 +457,7 @@ class ListAufgabenView (FilteredListView):
 class SimpleCreateView(CreateView):
 
     def get_context_data(self, **kwargs):
-        context = super(SimpleCreateView, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['title'] = self.title
         context['buttontext'] = self.buttontext
 
@@ -461,7 +466,7 @@ class SimpleCreateView(CreateView):
 class SimpleUpdateView(UpdateView):
 
     def get_context_data(self, **kwargs):
-        context = super(SimpleUpdateView, self).get_context_data (**kwargs)
+        context = super().get_context_data (**kwargs)
         context['title'] = self.title
         context['buttontext'] = self.buttontext
 
@@ -486,7 +491,7 @@ class AufgabenCreate (isVorstandMixin, SimpleCreateView):
         return kwargs
 
     def get_context_data(self, **kwargs):
-        context = super(AufgabenCreate, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['stundenplan'] = [(u, 0)
                                   for u in range(
                                       models.Stundenplan.startZeit,
@@ -495,7 +500,7 @@ class AufgabenCreate (isVorstandMixin, SimpleCreateView):
 
     def form_valid(self, form):
         # Store the aufgabe
-        super(AufgabenCreate, self).form_valid(form)
+        super().form_valid(form)
 
         # Store the Stundenplan entries
         for uhrzeit, anzahl in form.cleaned_data["stundenplan"].items():
@@ -518,7 +523,7 @@ class AufgabenCreate (isVorstandMixin, SimpleCreateView):
                         self.request,
                         f"Die Aufgabe wurde direkt an {worker} zugeteilt."
                     )
-                except Exception:
+                except IntegrityError:
                     messages.error(
                         self.request,
                         f"Die Aufgabe konnte nicht direkt an {worker} zugeteilt werden."
@@ -528,7 +533,7 @@ class AufgabenCreate (isVorstandMixin, SimpleCreateView):
                          "Die Aufgabe wurde erfolgreich angelegt."
                          )
 
-        return super(AufgabenCreate, self).form_valid(form)
+        return super().form_valid(form)
 
     def form_invalid(self, form):
         """When the form is invalid, the normal processing scheme forgets
@@ -545,9 +550,9 @@ class AufgabenCreate (isVorstandMixin, SimpleCreateView):
         stundenplandict = dict(context['stundenplan'])
         for k, v in self.request.POST.items():
             try:
-                u, uu = k.split('_')
+                _, uu = k.split('_')
                 stundenplandict[int(uu)] = int(v)
-            except Exception as e:
+            except ValueError:
                 pass
 
         context['stundenplan'] = [(k, v)
@@ -585,7 +590,7 @@ class AufgabengruppeUpdate(isVorstandMixin, SimpleUpdateView):
                          "Die Aufgabengruppe wurde erfolgreich "
                          "editiert")
 
-        return super(AufgabengruppeUpdate, self).form_valid(form)
+        return super().form_valid(form)
 
 
 ########################################################################################
@@ -598,7 +603,7 @@ class MeldungEdit (FilteredListView):
 
     def processUpdate(self, request):
         for k, value in request.POST.items():
-            if (k.startswith('bemerkung') or k.startswith('prefMitglied')):
+            if k.startswith(("bemerkung", "prefMitglied")):
 
                 key, id = k.split('_', 1)
 
@@ -614,74 +619,84 @@ class MeldungEdit (FilteredListView):
                     # TODO: display error
                     continue
 
-                if ((not m.aufgabe.datum ==  None) and
+                if ((m.aufgabe.datum is not None) and
                     (m.aufgabe.datum < datetime.date.today())):
                     messages.error(request,
-                                   """Die Aufgabe {0} liegt in der Vergangenheit.
-                                   Solche Meldungen können nicht verändert werden.""".
-                                   format(m.aufgabe.aufgabe))
+                                   f"""Die Aufgabe {m.aufgabe.aufgabe} liegt in der Vergangenheit.
+                                   Solche Meldungen können nicht verändert werden.""")
                     continue
 
-                if key == 'bemerkung':
-                    if m.bemerkung != value:
-                        m.bemerkung = value
-                        safeit = True
-                        mailcomment.append("Neue Bemerkung")
-                        messages.success(request,
-                                         "Bei Aufgabe {0} wurde die Bemerkung aktualisiert".
-                                         format(m.aufgabe.aufgabe))
+                if key == 'bemerkung' and m.bemerkung != value:
+                    m.bemerkung = value
+                    safeit = True
+                    mailcomment.append("Neue Bemerkung")
+                    messages.success(
+                        request,
+                        f"Bei Aufgabe {m.aufgabe.aufgabe} wurde die "
+                        "Bemerkung aktualisiert",
+                    )
 
-                if key == 'prefMitglied':
-                    if m.prefMitglied != int(value):
-                        safeit = True
+                if key == 'prefMitglied' and m.prefMitglied != int(value):
+                    safeit = True
 
-                        if (m.prefMitglied ==
-                            models.Meldung.MODELDEFAULTS['prefMitglied']):
-                            mailcomment.append("Neue Meldung")
+                    if (
+                        m.prefMitglied
+                        == models.Meldung.MODELDEFAULTS['prefMitglied']
+                    ):
+                        mailcomment.append("Neue Meldung")
+                        messages.success(
+                            request,
+                            f"Du hast dich für die Aufgabe {m.aufgabe.aufgabe} "
+                            "gemeldet. Der Aufgabenverantwortliche wird dies prüfen"
+                            " und dich ggf. zuteilen. Falls du in den nächsten "
+                            "Tagen keine Zuteilung erhältst, melde dich bitte auch "
+                            "für andere Aufgaben."
+                        )
+                    elif (
+                        int(value)
+                        == models.Meldung.MODELDEFAULTS['prefMitglied']
+                    ):
+                        # TODO: CHECK
+                        # TODO: forbid withdrawal when an assignment already exists.
+                        # first: check whether such a Zuteilung already exsts
+                        try:
+                            models.Zuteilung.objects.get(
+                                aufgabe=m.aufgabe, ausfuehrer=m.melder
+                            )
+
+                            # it exists! we have to recheck this and inform user
+                            mailcomment.append(
+                                "Versuch eine Meldung zurückzuziehen, für die "
+                                "schon Zuteilung bestand. Versuch abgewiesen."
+                            )
+                            # Prevent saving this attempted withdrawal.
+                            safeit = False
+                            messages.error(
+                                request,
+                                "Du hast versucht, die Meldung für die Aufgabe "
+                                f"{m.aufgabe.aufgabe} zurückzuziehen. Allerdings "
+                                "wurde dir diese Aufgaben bereits zugeteilt. "
+                                "Leider kannst du daher die Meldung nicht mehr "
+                                "zurückziehen. Setze dich bitte mit dem "
+                                "Aufgabenverantwortlichen in Verbindung."
+                            )
+                        except models.Zuteilung.DoesNotExist:
+                            mailcomment.append("Meldung zurueckgezogen")
                             messages.success(
                                 request,
-                                f"Du hast dich für die Aufgabe {m.aufgabe.aufgabe} "
-                                "gemeldet. Der Aufgabenverantwortliche wird dies prüfen"
-                                " und dich ggf. zuteilen. Falls du in den nächsten "
-                                "Tagen keine Zuteilung erhältst, melde dich bitte auch "
-                                "für andere Aufgaben."
+                                "Du hast die Meldung für die Aufgabe "
+                                f"{m.aufgabe.aufgabe} zurückgezogen."
                             )
-                        elif (int(value) ==
-                              models.Meldung.MODELDEFAULTS['prefMitglied']):
-                            # TODO: CHECK
-                            # TODO: das muss man am besten direkt verbieten, wenn es schon eine Zuteilung gibt!
-                            # first: check whether such a Zuteilung already exsts
-                            try:
-                                zu = models.Zuteilung.objects.get(aufgabe=m.aufgabe,
-                                                                  ausfuehrer=m.melder)
+                            safeit = True
+                    else:
+                        mailcomment.append("Praeferenz aktualisiert.")
+                        messages.success(
+                            request,
+                            f"Bei Aufgabe {m.aufgabe.aufgabe} wurde die "
+                            "Präferenz aktualisiert"
+                        )
 
-                                # it exists! we have to recheck this and inform user
-                                mailcomment.append("Versuch eine Meldung zurückzuziehen, für die schon Zuteilung bestand. Versuch abgewiesen.")
-                                safeit = False # this is important! Reason to initialize safeit up front
-                                messages.error(
-                                    request,
-                                    "Du hast versucht, die Meldung für die Aufgabe "
-                                    f"{m.aufgabe.aufgabe} zurückzuziehen. Allerdings "
-                                    "wurde dir diese Aufgaben bereits zugeteilt. "
-                                    "Leider kannst du daher die Meldung nicht mehr "
-                                    "zurückziehen. Setze dich bitte mit dem "
-                                    "Aufgabenverantwortlichen in Verbindung."
-                                )
-                            except models.Zuteilung.DoesNotExist:
-                                mailcomment.append("Meldung zurueckgezogen")
-                                messages.success(
-                                    request,
-                                    "Du hast die Meldung für die Aufgabe "
-                                    f"{m.aufgabe.aufgabe} zurückgezogen."
-                                )
-                                safeit = True
-                        else:
-                            mailcomment.append("Praeferenz aktualisiert.")
-                            messages.success(request,
-                                             "Bei Aufgabe {0} wurde die Präferenz aktualisiert".
-                                             format(m.aufgabe.aufgabe))
-
-                        m.prefMitglied = value
+                    m.prefMitglied = value
 
                 if safeit:
                     m.save()
@@ -729,8 +744,10 @@ class CreateMeldungenView (MeldungEdit):
     filterform_class = forms.GemeldeteFilter
     filtertitle = "Meldungen filtern"
     tabletitle = "Meldungen für Aufgaben eintragen oder ändern"
-    tableform = {'name': "eintragen",
-                 'value': "Meldungen eintragen/ändern"}
+    tableform: ClassVar[dict[str, str]] = {
+        'name': "eintragen",
+        'value': "Meldungen eintragen/ändern",
+    }
 
 
     def gemeldeteAufgaben(self, qs, gemeldet):
@@ -759,11 +776,12 @@ class CreateMeldungenView (MeldungEdit):
 
         return qs
 
-    filterconfig = [('aufgabengruppe', 'gruppe__gruppe'),
-                    ('von', 'datum__gte'),
-                    ('bis', 'datum__lte'),
-                    ('gemeldet', gemeldeteAufgaben),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'gruppe__gruppe'),
+        ('von', 'datum__gte'),
+        ('bis', 'datum__lte'),
+        ('gemeldet', gemeldeteAufgaben),
+    ]
     model = models.Aufgabe
     tableClass = tables.MeldungTable
 
@@ -805,7 +823,7 @@ class CreateMeldungenView (MeldungEdit):
         that are already satisfied.
         """
 
-        qs = super(CreateMeldungenView, self).apply_filter()
+        qs = super().apply_filter()
         qs = qs.filter(Q(datum__gte=datetime.date.today())|Q(datum=None))
 
         qs = [q for q in qs if q.is_open()]
@@ -837,7 +855,7 @@ class CreateMeldungenView (MeldungEdit):
                 }
             # add what we can find from Meldung:
             try:
-                m, newcreateFlag = models.Meldung.objects.get_or_create(
+                m, _ = models.Meldung.objects.get_or_create(
                     aufgabe=a,
                     melder=self.request.user,
                     defaults = models.Meldung.MODELDEFAULTS,
@@ -875,11 +893,12 @@ class MeldungVorstandView(isVorstandMixin, MeldungEdit):
     filtertitle = "Meldungen nach Person oder Aufgabengruppe filtern"
     tabletitle = "Meldungen anzeigen"
     # tableform ?
-    filterconfig = [('aufgabengruppe', 'aufgabe__gruppe__gruppe'),
-                    ('first_name', 'melder__first_name__icontains'),
-                    ('last_name', 'melder__last_name__icontains'),
-                    ('praeferenz', 'prefMitglied__in'),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'aufgabe__gruppe__gruppe'),
+        ('first_name', 'melder__first_name__icontains'),
+        ('last_name', 'melder__last_name__icontains'),
+        ('praeferenz', 'prefMitglied__in'),
+    ]
     tableClass = tables.MeldungTableVorstand
     model = models.Meldung
 
@@ -892,7 +911,6 @@ class MeldungVorstandView(isVorstandMixin, MeldungEdit):
     nimm direkt Zuteilungen vor!</b>
     """
 
-    pass
 
 
 class QuickMeldung(View):
@@ -944,10 +962,11 @@ class ListZuteilungenView(FilteredListView):
     tableClass = tables.ZuteilungTable
     filtertitle = "Zuteilungen nach Personen oder Aufgabengruppen filtern"
     tabletitle = "Zuteilungen"
-    filterconfig = [('aufgabengruppe', 'aufgabe__gruppe__gruppe'),
-                    ('first_name', 'ausfuehrer__first_name__icontains'),
-                    ('last_name', 'ausfuehrer__last_name__icontains'),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'aufgabe__gruppe__gruppe'),
+        ('first_name', 'ausfuehrer__first_name__icontains'),
+        ('last_name', 'ausfuehrer__last_name__icontains'),
+    ]
 
     def get_queryset(self):
         if (("all" in self.request.path) and
@@ -968,8 +987,11 @@ class ListZuteilungenView(FilteredListView):
             self.intro_text = """
             Welche Zuteilung sind für mich eingetragen?
             """
-            self.context['zuteilungSummary'] = sum([z.stunden() for z in qs])
-            self.context['arbeitslast'] = self.request.user.mitglied.arbeitslast
+            self.context = {
+                **self.context,
+                "zuteilungSummary": sum(z.stunden() for z in qs),
+                "arbeitslast": self.request.user.mitglied.arbeitslast,
+            }
 
         qs = self.apply_filter(qs)
         table = self.get_filtered_table(qs)
@@ -984,7 +1006,7 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
     title = "Aufgaben an Mitglieder zuteilen"
     tableClassFactory = staticmethod(tables.ZuteilungsTableFactory)
     tabletitle = "Zuteilung eintragen"
-    tableform = {'name': "eintragen",
+    tableform: ClassVar[dict[str, str]] = {'name': "eintragen",
                  'value': "Zuteilung eintragen/ändern"}
 
     def MitgliedBusy_Filter(self, qs, busy):
@@ -1003,17 +1025,16 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
             # then filter down further to only those users
             # who have a meldung for this Aufgabe
 
-            try:
-                if self.aufgabeQs.count() == 1:
-                    aufgabe = self.aufgabeQs[0]
+            if self.aufgabeQs.count() == 1:
+                aufgabe = self.aufgabeQs[0]
 
-                    qs = [q for q in qs
-                          if q.meldung_set
-                               .exclude(prefMitglied=models.Meldung.Preferences.NO)
-                               .filter(aufgabe=aufgabe)
-                               .count()]
-            except:
-                pass
+                qs = [
+                    q for q in qs
+                    if q.meldung_set
+                    .exclude(prefMitglied=models.Meldung.Preferences.NO)
+                    .filter(aufgabe=aufgabe)
+                    .count()
+                ]
 
         if "FR" in busy:
             # show users that can still accept more work
@@ -1048,14 +1069,16 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
     filtertitle = "Nach Aufgabengruppen oder Mitgliedern filtern"
     # filterform_class = forms.PersonAufgabengruppeFilterForm
     filterform_class = forms.ZuteilungMitglied
-    filterconfigAufgabe = [('aufgabengruppe', 'gruppe__gruppe'),
-                           ('zuteilungen_ausreichend',
-                            ungenuegend_zuteilungen_filter),
-                           ('aktive_aufgaben', AktiveAufgaben_Filter)]
-    filterconfigUser = [('first_name', 'first_name__icontains'),
-                        ('last_name', 'last_name__icontains'),
-                        ('mitglied_ausgelastet', MitgliedBusy_Filter)
-                        ]
+    filterconfigAufgabe: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'gruppe__gruppe'),
+        ('zuteilungen_ausreichend', ungenuegend_zuteilungen_filter),
+        ('aktive_aufgaben', AktiveAufgaben_Filter),
+    ]
+    filterconfigUser: ClassVar[list[tuple[str, object]]] = [
+        ('first_name', 'first_name__icontains'),
+        ('last_name', 'last_name__icontains'),
+        ('mitglied_ausgelastet', MitgliedBusy_Filter),
+    ]
     # TODO: filter by preferences? show preferences in table?
 
     intro_text = """
@@ -1089,8 +1112,7 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
                          filter(id=self.kwargs['aufgabe']))
         else:
             self.filterconfig = self.filterconfigAufgabe
-            aufgabeQs = super(ManuelleZuteilungView,
-                              self).apply_filter(aufgabeQs)
+            aufgabeQs = super().apply_filter(aufgabeQs)
 
             if self.filterform.is_valid():
                 self.aufgabengruppe = (self.filterform.
@@ -1099,7 +1121,7 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
         # we need that in the user filter:
         self.aufgabeQs = aufgabeQs
         self.filterconfig = self.filterconfigUser
-        userQs = super(ManuelleZuteilungView, self).apply_filter(userQs)
+        userQs = super().apply_filter(userQs)
 
         return (userQs, aufgabeQs)
 
@@ -1109,9 +1131,13 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
 
         ztlist = []
         statuslist = {}
-        aufgaben = dict([(unicodedata.normalize('NFKD', a.aufgabe).encode('ASCII', 'ignore'),
-                          (-1, 'x'))
-                          for a in aufgabenQs])
+        aufgaben = {
+        unicodedata.normalize("NFKD", a.aufgabe).encode("ASCII", "ignore"): (
+            -1,
+            "x",
+        )
+        for a in aufgabenQs
+        }
 
         for u in userQs:
             tmp = {'last_name': u.last_name,
@@ -1145,7 +1171,7 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
 
             for z in zQs:
                 tag = unicodedata.normalize('NFKD', z.aufgabe.aufgabe).encode('ASCII', 'ignore').decode()
-                meldung, meldungCreated = z.aufgabe.meldung_set.get_or_create(
+                meldung, _ = z.aufgabe.meldung_set.get_or_create(
                     melder=u,
                     aufgabe=z.aufgabe,
                     defaults= models.Meldung.MODELDEFAULTS,
@@ -1198,13 +1224,11 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
 
             return redirect(self.request.get_full_path())
 
-        new_state = dict(
-            [
-                (item[0][4:], item[1])
-                for item in request.POST.items()
-                if item[0][:4] == "box_"
-            ]
-        )
+        new_state = {
+            item[0][4:]: item[1]
+            for item in request.POST.items()
+            if item[0][:4] == "box_"
+        }
 
         # Add created assignments:
         # Find all items in new_state that have a 0 in previous_state
@@ -1220,20 +1244,14 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
 
                     messages.success(
                         request,
-                        "Aufgabe {0} an {1} zugeteilt.".format(
-                            aufgabeObj.aufgabe,
-                            ausfuehrerObj.get_full_name(),
-                        ),
+                        f"Aufgabe {aufgabeObj.aufgabe} an {ausfuehrerObj.get_full_name()} zugeteilt.",
                     )
                 # Catch potential race conditions, e.g. if something was changed in
                 # another browser tab or by another user
                 except IntegrityError:
                     messages.info(
                         request,
-                        "Aufgabe {0} war bereits an {1} zugeteilt.".format(
-                            aufgabeObj.aufgabe,
-                            ausfuehrerObj.get_full_name(),
-                        ),
+                        f"Aufgabe {aufgabeObj.aufgabe} war bereits an {ausfuehrerObj.get_full_name()} zugeteilt.",
                     )
 
         # Remove deleted assignments:
@@ -1251,20 +1269,14 @@ class ManuelleZuteilungView (isVorstandMixin, FilteredListView):
 
                     messages.success(
                         request,
-                        "Zuteilung von Aufgabe {0} an {1} gelöscht.".format(
-                            aufgabeObj.aufgabe,
-                            ausfuehrerObj.get_full_name(),
-                        ),
+                        f"Zuteilung von Aufgabe {aufgabeObj.aufgabe} an {ausfuehrerObj.get_full_name()} gelöscht.",
                     )
                 # Catch potential race conditions, e.g. if something was changed in
                 # another browser tab or by another user
                 except models.Zuteilung.DoesNotExist:
                     messages.info(
                         request,
-                        "Zuteilung von Aufgabe {0} an {1} war bereits gelöscht.".format(
-                            aufgabeObj.aufgabe,
-                            ausfuehrerObj.get_full_name(),
-                        ),
+                        f"Zuteilung von Aufgabe {aufgabeObj.aufgabe} an {ausfuehrerObj.get_full_name()} war bereits gelöscht.",
                     )
 
         # Note that mails are handled via a flag in Zuteilung.save()/delete()
@@ -1280,9 +1292,9 @@ class ZuteilungLoeschenView(isVorstandMixin, DeleteView):
 
     def get(self, request, *args, **kwargs):
         try:
-            r = super(ZuteilungLoeschenView, self).get(request, *args, **kwargs)
+            r = super().get(request, *args, **kwargs)
             return r
-        except Exception as e:
+        except Http404:
             messages.error(self.request,
                            'Die Zuteilung konnte nicht gelöscht werden')
 
@@ -1292,7 +1304,7 @@ class ZuteilungLoeschenView(isVorstandMixin, DeleteView):
         messages.success(self.request,
                  "Die Zuteilung wurde erfolgreich gelöscht.")
 
-        return super(ZuteilungLoeschenView, self).get_success_url()
+        return super().get_success_url()
 
 class ZuteilungUebersichtView(isVorstandMixin, FilteredListView):
     title = "Übersicht der Aufgaben und Zuteilungen"
@@ -1319,11 +1331,11 @@ class ZuteilungUebersichtView(isVorstandMixin, FilteredListView):
 
     filtertitle = "Aufgaben filtern"
     filterform_class = forms.ZuteilungManuellFilter
-    filterconfig = [('aufgabengruppe', 'gruppe__gruppe'),
-                    ('zuteilungen_ausreichend',
-                     ungenuegend_zuteilungen_filter),
-                    ('stundenplan', stundenplan_anzeigen_filter),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('aufgabengruppe', 'gruppe__gruppe'),
+        ('zuteilungen_ausreichend', ungenuegend_zuteilungen_filter),
+        ('stundenplan', stundenplan_anzeigen_filter),
+    ]
 
     intro_text = """
     Die Tabelle fasst pro Aufgabe die benötigten/angeforderten,
@@ -1353,22 +1365,25 @@ class ZuteilungUebersichtView(isVorstandMixin, FilteredListView):
         for aufgabe in qs:
             newEntry = defaultdict(int)
             newEntry['id'] = aufgabe.id
+            edit_url = reverse(
+                "arbeitsplan-aufgabenEdit", args=(aufgabe.id,)
+            )
             newEntry['aufgabe'] = mark_safe(
-                '<a href="{1}">{0}</a>'
-                .format(aufgabe.aufgabe,
-                        reverse('arbeitsplan-aufgabenEdit',
-                                args=(aufgabe.id,))))
+                f'<a href="{edit_url}">{aufgabe.aufgabe}</a>'
+            )
 
             newEntry['required'] = aufgabe.anzahl
             newEntry['gruppe'] = aufgabe.gruppe.gruppe
             newEntry['gemeldet'] = aufgabe.numMeldungen()
             newEntry['zugeteilt'] = aufgabe.zuteilung_set.count()
-            newEntry['editlink'] = mark_safe(
-                '<a href="{0}?mitglied_ausgelastet=AM&filter=Filter+anwenden">'
-                'Zuteilung</a>'.format(
-                    reverse('arbeitsplan-manuellezuteilungAufgabe',
-                            args=(aufgabe.id,),
-                        )))
+            assignment_url = reverse(
+                "arbeitsplan-manuellezuteilungAufgabe", args=(aufgabe.id,)
+            )
+            assignment_link = (
+                f'<a href="{assignment_url}?mitglied_ausgelastet=AM&'
+                'filter=Filter+anwenden">Zuteilung</a>'
+            )
+            newEntry['editlink'] = mark_safe(assignment_link)
 
             if aufgabe.has_Stundenplan():
 
@@ -1385,10 +1400,12 @@ class ZuteilungUebersichtView(isVorstandMixin, FilteredListView):
 
 
                 # newEntry['zugeteilt'] = None
-                newEntry['stundenplanlink'] = mark_safe('<a href="{0}">Stundenplan</a>'.format(
-                    reverse ('arbeitsplan-stundenplaeneEdit',
-                             args=(aufgabe.id,)),
-                    ))
+                timetable_url = reverse(
+                    "arbeitsplan-stundenplaeneEdit", args=(aufgabe.id,)
+                )
+                newEntry['stundenplanlink'] = mark_safe(
+                    f'<a href="{timetable_url}">Stundenplan</a>'
+                )
             else:
                 # normale Aufgaben, kein Stundenplan
                 newEntry['stundenplanlink'] = None
@@ -1409,7 +1426,7 @@ class StundenplaeneEdit(isVorstandMixin, FilteredListView):
     tableClassFactory = staticmethod(tables.StundenplanEditFactory)
     tabletitle_template = "Zuweisung für Stunden eintragen"
     tabletitle = "Zuweisung für Stunden eintragen"
-    tableform = {'name': "eintragen",
+    tableform: ClassVar[dict[str, str]] = {'name': "eintragen",
                  'value': "Stundenzuteilung eintragen/ändern"}
 
     intro_text = """Hinweis: Wenn hier keine Nutzer angezeigt werden,
@@ -1482,7 +1499,7 @@ class StundenplaeneEdit(isVorstandMixin, FilteredListView):
                                + ' - ' + u.__unicode__())
 
             newEntry['anzahl'] = (zuteilungThisUser[:1].get().zusatzhelfer,
-                                  'anzahl_{}'.format(str(u.id)))
+                                  f'anzahl_{u.id!s}')
 
             stundenzuteilung = (zuteilungThisUser[:1].get().
                                 stundenzuteilung_set.values_list('uhrzeit',
@@ -1558,7 +1575,7 @@ class StundenplaeneEdit(isVorstandMixin, FilteredListView):
                     zuteilung.save()
 
             if v.startswith('uhrzeit_'):
-                tag, uid, uhrzeit = v.split('_')
+                _, uid, uhrzeit = v.split('_')
 
                 # try to remove this checked box from the list of originally checked boxes,
                 # not a problem if not there, then it is simply a new check
@@ -1605,7 +1622,7 @@ class CreateLeistungView (CreateView):
 
     def get_form_kwargs(self):
 
-        kwargs = super(CreateLeistungView, self).get_form_kwargs()
+        kwargs = super().get_form_kwargs()
 
         if "Alle" in self.request.path:
             kwargs['user'] = None
@@ -1631,7 +1648,7 @@ class DeleteLeistungView(DeleteView):
     template_name = "leistung_confirm_delete.html"
 
     def get_object(self):
-        obj = super(DeleteLeistungView, self).get_object()
+        obj = super().get_object()
 
         if (
             not (self.request.user == obj.melder)
@@ -1674,7 +1691,7 @@ class ListLeistungView (FilteredListView):
             sum = qs.aggregate(Sum('zeit'))
             res.append((s.value, s.label, qs, sum['zeit__sum']))
 
-        self.context['leistungSummary'] = res
+        self.context = {**self.context, "leistungSummary": res}
 
         return qsLeistungen
 
@@ -1689,10 +1706,13 @@ class LeistungBearbeitenView(isVorstandMixin, FilteredListView):
     title = "Gemeldete Leistungen bearbeiten"
     tableClass = tables.LeistungBearbeitenTable
     tabletitle = "Leistungen akzeptieren, ablehnen, oder rückfragen"
-    tableform = {"name": "submit", "value": "Leistungen ändern"}
+    tableform: ClassVar[dict[str, str]] = {
+        "name": "submit",
+        "value": "Leistungen ändern",
+    }
     filtertitle = "Nach Mitglied, Aufgabe, Datum oder Status filtern"
     filterform_class = forms.LeistungFilter
-    filterconfig = [
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
         ("first_name", "melder__first_name__icontains"),
         ("last_name", "melder__last_name__icontains"),
         ("aufgabengruppe", "aufgabe__gruppe__gruppe"),
@@ -1736,7 +1756,7 @@ class LeistungBearbeitenView(isVorstandMixin, FilteredListView):
         # Sort data from request into dict for easier access
         data = {}
         for key, value in request.POST.items():
-            if key.startswith("status_") or key.startswith("bemerkungVorstand_"):
+            if key.startswith(("status_", "bemerkungVorstand_")):
                 option, num = key.split("_")
                 # Initialize dict if necessary
                 if num not in data:
@@ -1816,9 +1836,10 @@ class Salden(isVorstandMixin, FilteredListView):
     filtertitle = "Salden nach Vor- oder Nachnamen filtern"
     filterform_class = forms.SaldenFilter
 
-    filterconfig = [('first_name', 'first_name__icontains'),
-                    ('last_name', 'last_name__icontains'),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('first_name', 'first_name__icontains'),
+        ('last_name', 'last_name__icontains'),
+    ]
 
 
     model = models.User
@@ -1947,9 +1968,10 @@ class ListEmailTemplate(isVorstandMixin, ListView):
 
 class FilteredEmailCreateView (isVorstandMixin, FilteredListView):
 
-    tableform = {'name': "eintragen",
-                 'value':
-                 "Benachrichtigungen eintragen"}
+    tableform: ClassVar[dict[str, str]] = {
+        'name': "eintragen",
+        'value': "Benachrichtigungen eintragen",
+    }
 
     intro_text = """Versenden von Benachrichtigungen:
     Wähle die zu benachrichtigenden Zeilen durch die Checkbox in der Spalte
@@ -1960,8 +1982,7 @@ class FilteredEmailCreateView (isVorstandMixin, FilteredListView):
     """
 
     def get_context_data(self, **kwargs):
-        context = super(FilteredEmailCreateView,
-                        self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         context['furtherfields'] = forms.EmailAddendumForm()
         return context
 
@@ -2023,14 +2044,12 @@ class FilteredEmailCreateView (isVorstandMixin, FilteredListView):
 
                 messages.success(request,
                                  "Benachrichtigung an "
-                                 "Mitglied {0} {1} eingetragen".format(thisuser.first_name,
-                                                                        thisuser.last_name,))
+                                 f"Mitglied {thisuser.first_name} {thisuser.last_name} eingetragen")
             else:
                 if not thisuser in users_no_email:
                     messages.error(request,
-                                   "Für Nutzer {0} {1} liegt keine email-Adresse vor,"
-                                   " keine Benachrichtigung gesendet".format(thisuser.first_name,
-                                                                              thisuser.last_name,)
+                                   f"Für Nutzer {thisuser.first_name} {thisuser.last_name} liegt keine email-Adresse vor,"
+                                   " keine Benachrichtigung gesendet"
                                                                               )
                     users_no_email.append(thisuser)
 
@@ -2048,7 +2067,7 @@ class MeldungNoetigEmailView(FilteredEmailCreateView):
 
     tableClass = tables.MeldungsAufforderungsEmailTable
     filterform_class = None
-    filterconfig = []
+    filterconfig: ClassVar[list[tuple[str, object]]] = []
     emailTemplate = "meldungsAufforderung"
 
     intro_text = (
@@ -2081,7 +2100,7 @@ class MeldungNoetigEmailView(FilteredEmailCreateView):
         return qs
 
     def annotate_data(self, qs):
-        qs = super(MeldungNoetigEmailView, self).annotate_data(qs)
+        qs = super().annotate_data(qs)
 
         for q in qs:
             q.sendit = True
@@ -2138,10 +2157,11 @@ class ZuteilungEmailView(FilteredEmailCreateView):
         return qs
 
 
-    filterconfig = [('last_name', 'user__last_name__icontains'),
-                    ('first_name', 'user__first_name__icontains'),
-                    ('benachrichtigt', noetig_filter),
-                    ]
+    filterconfig: ClassVar[list[tuple[str, object]]] = [
+        ('last_name', 'user__last_name__icontains'),
+        ('first_name', 'user__first_name__icontains'),
+        ('benachrichtigt', noetig_filter),
+    ]
 
     emailTemplate = "zuteilungEmail"
 
@@ -2152,14 +2172,14 @@ class ZuteilungEmailView(FilteredEmailCreateView):
         """ tell the instance (of Mitglied) that it has been notified"""
 
         instance.zuteilungsbenachrichtigung = datetime.datetime.now(
-            tz=datetime.timezone.utc
+            tz=datetime.UTC
         )
         instance.zuteilungBenachrichtigungNoetig = False
 
         instance.save()
 
     def annotate_data(self, qs):
-        qs = super(ZuteilungEmailView, self).annotate_data(qs)
+        qs = super().annotate_data(qs)
         for q in qs:
             q.sendit = q.zuteilungBenachrichtigungNoetig
         return qs
@@ -2222,7 +2242,7 @@ class HomeView(TemplateView):
     """A simple home-view to provide aufgabengruppen to the template."""
 
     def get_context_data(self, **kwargs):
-        c = super(HomeView, self).get_context_data(**kwargs)
+        c = super().get_context_data(**kwargs)
         c.update(
             {
                 "aufgabengruppen": [

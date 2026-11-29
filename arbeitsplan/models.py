@@ -17,18 +17,16 @@ Main classes:
   work on a particular job
 """
 import datetime
+from typing import ClassVar
 
-from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.db import models
 from phonenumber_field.modelfields import PhoneNumberField
 
-
 # Patch the display of a user:
-User.__str__ = lambda s: "%s %s (Nr.: %s)" % (
-    s.first_name,
-    s.last_name,
-    s.mitglied.mitgliedsnummer,
+User.__str__ = lambda s: (
+    f"{s.first_name} {s.last_name} (Nr.: {s.mitglied.mitgliedsnummer})"
 )
 
 
@@ -63,7 +61,7 @@ class Mitglied(models.Model):
         M = "M", "M"
         W = "W", "W"
 
-    excelFields = [
+    excelFields: ClassVar[list[tuple[str, str]]] = [
         ("Vorname", "user__first_name"),
         ("Nachname", "user__last_name"),
         ("M/W", "gender"),
@@ -92,7 +90,7 @@ class Mitglied(models.Model):
 
     zuteilungsbenachrichtigung = models.DateTimeField(
         help_text="Wann war die letzte Benachrichtigung zu einer Zuteilung?",
-        default=datetime.datetime(1900, 1, 1, tzinfo=datetime.timezone.utc),
+        default=datetime.datetime(1900, 1, 1, tzinfo=datetime.UTC),
         verbose_name="Letzte Benachrichtigung",
     )
     """Date and time of most recent message to user"""
@@ -223,7 +221,6 @@ def get_default_vorstand(self):
     """When deleting an entry with a Vorstand in charge,
     assign a default Vorstand member."""
     # TODO
-    pass
 
 
 class Aufgabengruppe(models.Model):
@@ -249,7 +246,7 @@ class Aufgabengruppe(models.Model):
     class Meta:
         verbose_name_plural = "Aufgabengruppen"
         verbose_name = "Aufgabengruppe"
-        ordering = ["gruppe"]
+        ordering: ClassVar[list[str]] = ["gruppe"]
 
 
 # Work around the django_tables2 issue:
@@ -321,12 +318,12 @@ class Aufgabe(models.Model):
         return self.zuteilung_set.count() < self.anzahl
 
     def __str__(self):
-        return "{} ({})".format(self.aufgabe, self.id)
+        return f"{self.aufgabe} ({self.id})"
 
     class Meta:
         verbose_name_plural = "Aufgaben"
         verbose_name = "Aufgabe"
-        ordering = ["aufgabe"]
+        ordering: ClassVar[list[str]] = ["aufgabe"]
 
 
 class Stundenplan(models.Model):
@@ -359,11 +356,11 @@ class Meldung(models.Model):
         NO = -1, "Nein"
         YES = 1, "Ja"
 
-    PREFERENCES_BUTTONS = {
+    PREFERENCES_BUTTONS: ClassVar[dict[Preferences, str]] = {
         Preferences.NO: "btn-outline-secondary",
         Preferences.YES: "btn-outline-secondary",
     }
-    MODELDEFAULTS = {
+    MODELDEFAULTS: ClassVar[dict[str, int | str]] = {
         "prefMitglied": Preferences.NO,
         "bemerkung": "",
     }
@@ -395,7 +392,7 @@ class Meldung(models.Model):
         )
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.UniqueConstraint]] = [
             # Enforce uniqueness to ensure get_or_create works as intended, see
             # https://docs.djangoproject.com/en/5.2/ref/models/querysets/#get-or-create
             models.UniqueConstraint(
@@ -423,14 +420,14 @@ class Zuteilung(models.Model):
         )
 
     def save(self, *args, **kwargs):
-        super(Zuteilung, self).save(*args, **kwargs)
+        super().save(*args, **kwargs)
         self.ausfuehrer.mitglied.zuteilungBenachrichtigungNoetig = True
         self.ausfuehrer.mitglied.save()
 
     def delete(self, *args, **kwargs):
         self.ausfuehrer.mitglied.zuteilungBenachrichtigungNoetig = True
         self.ausfuehrer.mitglied.save()
-        super(Zuteilung, self).delete(*args, **kwargs)
+        super().delete(*args, **kwargs)
 
     def stunden(self):
         """Compute the hours allocated to this zuteilung.
@@ -452,32 +449,28 @@ class Zuteilung(models.Model):
         outlist = []
         inlist = sorted([s.uhrzeit for s in self.stundenzuteilung_set.all()])
 
-        try:
-            if inlist:
+        if inlist:
+            now = inlist.pop(0)
+            currentTuple = (now, now + 1)
+            while inlist:
                 now = inlist.pop(0)
-                currentTuple = (now, now + 1)
-                while inlist:
-                    now = inlist.pop(0)
-                    if now == currentTuple[1]:
-                        currentTuple = (currentTuple[0], now + 1)
-                    else:
-                        outlist.append(currentTuple)
-                        currentTuple = (now, now + 1)
+                if now == currentTuple[1]:
+                    currentTuple = (currentTuple[0], now + 1)
+                else:
+                    outlist.append(currentTuple)
+                    currentTuple = (now, now + 1)
 
-                outlist.append(currentTuple)
-        except Exception:
-            # TODO: Log exception
-            pass
+            outlist.append(currentTuple)
 
         return outlist
 
     def stundenString(self):
         st = self.stundenTuple()
-        r = ", ".join(["{0} Uhr - {1} Uhr".format(s[0], s[1]) for s in st])
+        r = ", ".join([f"{s[0]} Uhr - {s[1]} Uhr" for s in st])
         return r
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.UniqueConstraint]] = [
             # Enforce uniqueness to ensure get_or_create works as intended, see
             # https://docs.djangoproject.com/en/5.2/ref/models/querysets/#get-or-create
             models.UniqueConstraint(
@@ -495,17 +488,17 @@ class StundenZuteilung(models.Model):
     uhrzeit = models.IntegerField(blank=True, null=True)
 
     def save(self, *args, **kwargs):
-        super(StundenZuteilung, self).save(*args, **kwargs)
+        super().save(*args, **kwargs)
         self.zuteilung.ausfuehrer.mitglied.zuteilungBenachrichtigungNoetig = True
         self.zuteilung.ausfuehrer.mitglied.save()
 
     def delete(self, *args, **kwargs):
         self.zuteilung.ausfuehrer.mitglied.zuteilungBenachrichtigungNoetig = True
         self.zuteilung.ausfuehrer.mitglied.save()
-        super(StundenZuteilung, self).delete(*args, **kwargs)
+        super().delete(*args, **kwargs)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.UniqueConstraint]] = [
             # Enforce uniqueness to ensure get_or_create works as intended, see
             # https://docs.djangoproject.com/en/5.2/ref/models/querysets/#get-or-create
             models.UniqueConstraint(
@@ -527,7 +520,7 @@ class Leistung(models.Model):
         INQUIRY = "RU", "Rückfrage"
         REJECTED = "NE", "Abgelehnt"
 
-    STATUS_BUTTONS = {
+    STATUS_BUTTONS: ClassVar[dict[Status, str]] = {
         Status.OPEN: "btn-outline-secondary",
         Status.ACCEPTED: "btn-outline-secondary",
         Status.INQUIRY: "btn-outline-secondary",

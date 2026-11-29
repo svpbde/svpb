@@ -34,10 +34,10 @@ def isVorstand(user):
     return user.groups.filter(name="Vorstand")
 
 
-class isVorstandMixin(object):
+class isVorstandMixin:
     @method_decorator(user_passes_test(isVorstand, login_url="/keinVorstand/"))
     def dispatch(self, *args, **kwargs):
-        return super(isVorstandMixin, self).dispatch(*args, **kwargs)
+        return super().dispatch(*args, **kwargs)
 
 
 def logout_view(request):

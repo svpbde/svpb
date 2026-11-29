@@ -1,5 +1,7 @@
 """Tests of arbeitsplan models."""
 
+from typing import ClassVar
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 
@@ -9,7 +11,7 @@ from arbeitsplan.models import Aufgabe, StundenZuteilung, Zuteilung
 class StundenZuteilungTest(TestCase):
     """Tests for model StundenZuteilung."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",
@@ -76,7 +78,7 @@ class StundenZuteilungTest(TestCase):
 class ZuteilungTests(TestCase):
     """Tests for model Zuteilung."""
 
-    fixtures = [
+    fixtures: ClassVar[list[str]] = [
         "arbeitsplan/fixtures/members.json",
         "arbeitsplan/fixtures/taskgroups.json",
         "arbeitsplan/fixtures/tasks.json",

@@ -1,11 +1,11 @@
 """Notify members about assignments to tasks."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import translation
-from django.conf import settings
 from post_office import mail
 
 from arbeitsplan.models import Mitglied, Zuteilung
@@ -43,7 +43,7 @@ class Command(BaseCommand):
             mail.send([member.user.email], template="zuteilungEmail", context=context)
 
             # Clear pending notification
-            member.zuteilungsbenachrichtigung = datetime.now(timezone.utc)
+            member.zuteilungsbenachrichtigung = datetime.now(UTC)
             member.zuteilungBenachrichtigungNoetig = False
             member.save()
 
